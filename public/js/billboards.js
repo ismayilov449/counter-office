@@ -123,7 +123,7 @@ export class Billboards {
     let n = 0;
     for (const p of list) {
       if (!p.visible || p.material.opacity <= 0.002) continue;
-      offset.array.set([p.position.x, p.position.y, p.position.z], n * 3);
+      offset.array[n * 3] = p.position.x; offset.array[n * 3 + 1] = p.position.y; offset.array[n * 3 + 2] = p.position.z;
       size.array[n * 2] = p.scale.x; size.array[n * 2 + 1] = p.scale.y;
       pivot.array[n * 2] = p.center.x; pivot.array[n * 2 + 1] = p.center.y;
       const col = p.material.color;

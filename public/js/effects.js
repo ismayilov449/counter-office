@@ -34,6 +34,7 @@ const MAX_FLAMES = 600;
 // Flat marks stuck on surfaces (bullet holes, soot), all drawn as one instanced mesh. tag: what the mark is on, so
 // remove() can take the marks off something that broke.
 const _o = new THREE.Object3D();
+const _dir = new THREE.Vector3(), _n = new THREE.Vector3();
 export class Stamps { // (gore.js: blood splatter on walls)
   constructor(group, geo, mat, max) {
     this.mesh = new THREE.InstancedMesh(geo, mat, max);
@@ -487,11 +488,11 @@ export class Effects {
       b.v.y -= 15 * dt;
       const step = b.v.length() * dt;
       if (step > 1e-4) {
-        const dir = b.v.clone().normalize();
+        const dir = _dir.copy(b.v).normalize(); // (scratch vectors: up to 700 pieces a frame after a blast)
         const hit = world.raycast([b.p.x, b.p.y, b.p.z], [dir.x, dir.y, dir.z], step + 0.03, 'solid');
         if (hit) {
           b.p.addScaledVector(dir, Math.max(0, hit.t - 0.03));
-          const n = new THREE.Vector3(...hit.n);
+          const n = _n.set(hit.n[0], hit.n[1], hit.n[2]);
           if (n.y > 0.5 && b.v.y < 0) {
             b.v.y *= -0.25; b.v.x *= 0.5; b.v.z *= 0.5;
             if (Math.abs(b.v.y) < 0.6) { b.rest = true; b.r.x = 0; b.r.z = 0; b.p.y += b.s.y / 2 - 0.03; }
