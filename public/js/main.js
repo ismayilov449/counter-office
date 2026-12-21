@@ -190,6 +190,10 @@ function prewarm() {
   const place = (obj, dx, dz = 0) => { obj.position.set(...by(dx, 0, dz)); extra.add(obj); return obj; };
   // models
   ['T', 'CT', 'Z'].forEach((team, i) => { const m = createPlayerModel(team); setPlayerWeapon(m, ['ak47', 'm4a1', 'claws'][i]); m.userData.light.visible = true; place(m, -4 + i * 1.2); }); // (the flashlight glow too)
+  // a camouflaged player (see-through: other shaders) and a fixed-size sprite (the scope glint, the helicopter's tags and
+  // marker): both compiled at their first sight mid-fight before (2026-12-22)
+  ['T', 'CT'].forEach((team, i) => { const m = createPlayerModel(team); setPlayerWeapon(m, ['ak47', 'm4a1'][i]); setFaded(m, true); place(m, -6 + i * 1.2, 1); });
+  { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: Object.assign(new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1), { needsUpdate: true }), transparent: true, depthWrite: false, sizeAttenuation: false })); s.scale.setScalar(0.05); place(s, 0, -1.5).position.y += 1; }
   place(createHostageModel(), 0);
   place(createDropModel('ak47'), 1);
   place(createPlantedBomb(), 1.6);
