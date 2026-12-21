@@ -21,8 +21,10 @@ const DOWN_AFTER = 1500, UP_AFTER = 45000, SETTLE = 3000; // ms
 const BOUNCE = 20000, HOLD = 300000; // dropped again within BOUNCE of a step up: stay down for HOLD
 
 export class AutoQuality {
-  constructor(apply) {
+  // quiet(): true when a step's hitch goes unnoticed (dead, the freeze time, the round's end): steps up wait for it
+  constructor(apply, quiet = () => true) {
     this.apply = apply;
+    this.quiet = quiet;
     this.level = 0;
     this.enabled = true;
     this.fps = 60; // smoothed
@@ -66,7 +68,7 @@ export class AutoQuality {
     } else if (this.fps >= GOOD_FPS) {
       this.lowSince = 0;
       this.goodSince ||= now;
-      if (now - this.goodSince > UP_AFTER && this.level > this.ceiling) this.set(this.level - 1, now);
+      if (now - this.goodSince > UP_AFTER && this.level > this.ceiling && this.quiet()) this.set(this.level - 1, now);
     } else {
       this.lowSince = this.goodSince = 0;
     }

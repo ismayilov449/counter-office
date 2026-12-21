@@ -4153,7 +4153,7 @@ function applyQuality(lv) {
   world?.setShadowSize(lv.shadowSize);
   fx.detail = lv.detail;
 }
-const autoQ = new AutoQuality(applyQuality);
+const autoQ = new AutoQuality(applyQuality, () => !me.alive || game.phase !== 'live'); // (steps up never mid-fight)
 autoQ.setEnabled(settings.autoQuality);
 let perfAt = 0, perfFrames = 0;
 // The team bar (classic matches; see teambar.js) in place of the plain score and timer.
