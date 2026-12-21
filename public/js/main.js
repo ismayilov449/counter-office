@@ -134,6 +134,7 @@ function loadMap(id) {
   const next = MAPS[id] || MAPS[DEFAULT_MAP];
   if (world && next === map) return;
   if (world) world.dispose();
+  audio.stopEngines(); // (the old map's cars and helicopter)
   map = next;
   coll = new CollisionWorld(map);
   surfaces = new SurfaceGrid(map);

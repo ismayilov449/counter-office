@@ -61,7 +61,7 @@ function drive() {
 
 // Outdoor echo: decaying noise as a convolution impulse.
 function makeReverb() {
-  const len = Math.floor(ctx.sampleRate * 1.6);
+  const len = Math.floor(ctx.sampleRate * 1.1); // (its tail past 1.1 s is under 3%: inaudible, and it costs the audio thread)
   const buf = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const d = buf.getChannelData(ch);
@@ -229,9 +229,9 @@ function throat(dest, t0, { f0, f1, dur, gain, form = [650, 1100], wob = 0 }) {
 // A cap on sounds at once: a shot is about 20 audio nodes, a blast about 60 for seconds, and a firefight with a few
 // grenades piled up hundreds (crackling, and the page stalls). Past it, other players' sounds are dropped; yours
 // always play. [at once, seconds one lasts]
-const CAP = { shot: [24, 0.5], blast: [3, 4] };
-const KIND = { shot: 'shot', sshot: 'shot', heboom: 'blast', mortarboom: 'blast', rpgboom: 'blast', c4boom: 'blast' };
-const playing = { shot: [], blast: [] }; // end times, oldest first
+const CAP = { shot: [16, 0.5], blast: [3, 4], step: [10, 0.3] };
+const KIND = { step: 'step', shot: 'shot', sshot: 'shot', heboom: 'blast', mortarboom: 'blast', rpgboom: 'blast', c4boom: 'blast' };
+const playing = { shot: [], blast: [], step: [] }; // end times, oldest first
 function full(kind, t) {
   const a = playing[kind];
   while (a.length && a[0] <= t) a.shift();
@@ -440,8 +440,11 @@ export const audio = {
   hush(s) { if (ctx) this.hushUntil = ctx.currentTime + s; },
 
   init() {
-    if (ctx) { ctx.resume(); return; }
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }
+    // 'balanced': bigger buffers than the default 'interactive', a few ms later but no dropouts on a weak laptop's CPU
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'balanced' });
+    // after a stall the browser can pause it: back on at once, not at the next click (until then every sound was lost)
+    ctx.onstatechange = () => { if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {}); };
     master = ctx.createGain();
     master.gain.value = this.volume;
     deaf = ctx.createBiquadFilter();
@@ -1030,6 +1033,7 @@ export const audio = {
     if (!ctx || ctx.state !== 'running') return;
     let e = this.engines.get(id);
     if (!e) {
+      if (!running) return; // (a parked car makes no sound: nothing to build)
       const out = this.out(pos);
       const g = ctx.createGain();
       g.gain.value = 0;
@@ -1048,7 +1052,10 @@ export const audio = {
     const t = ctx.currentTime, rpm = Math.min(1, Math.abs(speed) / 17);
     // every write crosses to the audio thread (see listener): 30 times a second at most, and a parked car's silent
     // engine not at all once it's faded out
-    if ((!running && e.off) || t - (e.at || 0) < 0.033) return;
+    // a parked car's engine, faded out for a second: stopped and gone (it's built again when someone drives it), not
+    // two oscillators running silent for the rest of the game
+    if (!running && e.off) { if (t - e.at > 1) { e.o1.stop(); e.o2.stop(); e.g.disconnect(); this.engines.delete(id); } return; }
+    if (t - (e.at || 0) < 0.033) return;
     e.at = t; e.off = !running;
     if (pos && e.out.positionX) { e.out.positionX.value = pos[0]; e.out.positionY.value = pos[1]; e.out.positionZ.value = pos[2]; }
     e.o1.frequency.setTargetAtTime(38 + rpm * 85, t, 0.08);
@@ -1060,7 +1067,7 @@ export const audio = {
   // drone while it flies, buzz(id, null) stops it.
   buzzes: new Map(),
   buzz(id, pos, diving = false) {
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx || (pos && ctx.state !== 'running')) return; // (stopping works even while the sound is paused: else it ran on for good)
     let b = this.buzzes.get(id);
     if (!pos) {
       if (b) { b.o1.stop(); b.o2.stop(); b.lfo.stop(); b.g.disconnect(); this.buzzes.delete(id); }
@@ -1095,7 +1102,7 @@ export const audio = {
   // A signal jammer's electric hum (with a slow warble), one per jammer while it stands; hum(id, null) stops it.
   hums: new Map(),
   hum(id, pos) {
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx || (pos && ctx.state !== 'running')) return; // (stopping works even while the sound is paused: else it ran on for good)
     let h = this.hums.get(id);
     if (!pos) {
       if (h) { h.o1.stop(); h.o2.stop(); h.lfo.stop(); h.g.disconnect(); this.hums.delete(id); }
@@ -1126,7 +1133,7 @@ export const audio = {
   // 0 stopped).
   loops: new Map(),
   loop(id, pos, kind = 'whir', level = 1) {
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx || (pos && ctx.state !== 'running')) return; // (stopping works even while the sound is paused: else it ran on for good)
     let l = this.loops.get(id);
     if (!pos) {
       if (l) { l.o1.stop(); l.o2.stop(); l.src.stop(); l.g.disconnect(); this.loops.delete(id); }
