@@ -21,7 +21,7 @@ import { EMOTES, EMOTE } from '/shared/emotes.js';
 import { RANKS } from '/shared/ranks.js';
 import { ACHIEVEMENT } from '/shared/achievements.js';
 import { Effects, nadeFuse } from './effects.js';
-import { AutoQuality } from './autoquality.js';
+import { AutoQuality, LEVELS } from './autoquality.js';
 import { TeamBar, shrinkPicture } from './teambar.js';
 import { BuyMenu } from './buymenu.js';
 import { BetPanel } from './bet.js'; // bet feature: F3 bet on yourself
@@ -4153,6 +4153,9 @@ function surfaceAt(p) {
 let qlevel = { scale: 1, shadowEvery: 1, shadowSize: 1, detail: 1 }, frameNo = 0;
 function applyQuality(lv) {
   qlevel = lv;
+  // at the bottom of auto quality and still on Medium/High: only Low (no shadows, fewer lamps) helps more, and that
+  // needs a reload (every shader again), so we say so once instead of switching by ourselves
+  if (lv === LEVELS[LEVELS.length - 1] && settings.quality !== 'low' && !applyQuality.told) { applyQuality.told = true; hud.small('This computer is struggling: set Graphics to Low in the settings', 8); }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, Q.pixelRatio) * lv.scale);
   world?.setShadowSize(lv.shadowSize);
   fx.detail = lv.detail;
