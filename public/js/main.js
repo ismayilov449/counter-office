@@ -3017,22 +3017,9 @@ const net = new Net({
       if (w !== r.w) { r.w = w; setPlayerWeapon(r.model, w); }
     }
     for (const r of [...remotes.values()]) if (!seen.has(r.id)) removeRemote(r);
-    disguise.onSnapshot(m.dg); // Disguise: our team's disguised players (markers, badge), used uniforms, stripped bodies
-    onSpotted(m.sp);
-    syncDrops(m.dr);
-    syncBomb(m.b);
-    onCarSnapshot(m.cars, m.time);
-    onDroneSnapshot(m.dn, m.time);
-    bleed.onSnapshot(m.bl); // blood trails
-    syncHostages(m.hs, m.time);
-    catSync(m.cat, m.time); // the mansion's cat
-    shieldSnap(m.sh); // shield: who holds which hostage
-    gas.snapshot(m.gs); // gas: the pipes and the gas in each room (none: clean air)
-    flood.onSnapshot(m.fl); // Floodgate: the water level and the valve
-    stealth.onSnapshot(m.st); // stealth: the fireplace's fire, who is sooty, who hides in a trunk
-    trk.snapshot(m.tw); // phone tracker: which cell towers are down
-    heliC.snapshot(m.hl); // heli: where it is
-    walls.onSnapshot(m.wa); // walls: wet patches, burst pipes' sprays, cut cables
+    // The rest once a frame, from the newest snapshot: after a Wi-Fi hiccup a burst of them arrives together, and
+    // running all of this for each one froze the game (2026-12-22)
+    pendingSnap = m;
   },
   catMeow(m) {
     catSound(m); // the mansion's cat: meow, mrrp, screech or hiss
@@ -4217,6 +4204,29 @@ function updateNetWarn(now) {
   if (show !== netWarn.shown) { netWarn.shown = show; $('netwarn').classList.toggle('hidden', !show); }
 }
 
+let pendingSnap = null;
+function applySnap() {
+  const m = pendingSnap;
+  if (!m) return;
+  pendingSnap = null;
+  disguise.onSnapshot(m.dg); // Disguise: our team's disguised players (markers, badge), used uniforms, stripped bodies
+  onSpotted(m.sp);
+  syncDrops(m.dr);
+  syncBomb(m.b);
+  onCarSnapshot(m.cars, m.time);
+  onDroneSnapshot(m.dn, m.time);
+  bleed.onSnapshot(m.bl); // blood trails
+  syncHostages(m.hs, m.time);
+  catSync(m.cat, m.time); // the mansion's cat
+  shieldSnap(m.sh); // shield: who holds which hostage
+  gas.snapshot(m.gs); // gas: the pipes and the gas in each room (none: clean air)
+  flood.onSnapshot(m.fl); // Floodgate: the water level and the valve
+  stealth.onSnapshot(m.st); // stealth: the fireplace's fire, who is sooty, who hides in a trunk
+  trk.snapshot(m.tw); // phone tracker: which cell towers are down
+  heliC.snapshot(m.hl); // heli: where it is
+  walls.onSnapshot(m.wa); // walls: wet patches, burst pipes' sprays, cut cables
+}
+
 function frame() {
   requestAnimationFrame(frame);
   const now = performance.now();
@@ -4228,6 +4238,7 @@ function frame() {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
 
+  applySnap();
   updateLocal(dt, now);
   updateMortar(now);
   updateKillcam(dt);
