@@ -70,3 +70,27 @@ export function doorReach(d, p) {
   const b = rollerBox(d, 0);
   return Math.hypot(...[0, 1, 2].map(k => p[k] - Math.max(b.min[k], Math.min(p[k], b.max[k]))));
 }
+
+// The door in reach of someone standing at p (feet), not blown away: { i, d, dist } (dist: across the floor) or null.
+// The server and the browser both use it, so the E hint and the server always agree on which door.
+export function nearestDoor(doors, states, p, max = 1.9) {
+  let best = null, bd = max;
+  (doors || []).forEach((d, i) => {
+    const c = doorCenter(d), dist = Math.hypot(p[0] - c[0], p[2] - c[2]);
+    if (dist < bd && Math.abs(p[1] + 1 - c[1]) < 1.6 && states?.[i] !== GONE) { bd = dist; best = { i, d, dist }; }
+  });
+  return best;
+}
+
+// A light switch faces its room (rot: the plate's facing, [sin, 0, cos]); from behind it (the far side of its wall)
+// you can't reach it: the living room reached the south-west room's switch through it. Every switch on both Mansion
+// maps faces open floor (checked at the integration, 2026-11-08).
+const switchBehind = (sw, p) => (p[0] - sw.p[0]) * Math.sin(sw.rot || 0) + (p[2] - sw.p[2]) * Math.cos(sw.rot || 0) < -0.05;
+export function nearestSwitch(switches, p) {
+  let best = null, bd = 1.8;
+  for (const sw of switches || []) {
+    const d = Math.hypot(p[0] - sw.p[0], p[2] - sw.p[2]);
+    if (!switchBehind(sw, p) && d < bd && Math.abs(p[1] + 1.2 - sw.p[1]) < 1.6) { bd = d; best = sw; }
+  }
+  return best;
+}
