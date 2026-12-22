@@ -7,9 +7,12 @@ export class Net {
     this.ws.onopen = () => handlers.open?.();
     this.ws.onclose = e => handlers.close?.(e);
     this.ws.onmessage = e => {
+      const t0 = performance.now();
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
       handlers[m.t]?.(m);
+      const t1 = performance.now();
+      this.timed?.(m.t, t1 - t0, t1);
     };
   }
 

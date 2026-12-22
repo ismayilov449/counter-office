@@ -3569,6 +3569,9 @@ function handle(p, m) {
         q => !teamOnly || q.team === p.team);
       break;
     }
+    case 'hitch': // the browser's hitch recorder (public/js/hitch.js): kept for reading after the game
+      if (Array.isArray(m.list)) logHitch({ who: p.name, list: m.list.slice(0, 60) });
+      break;
     case 'pong':
       if (isNum(m.ts)) p.ping = Math.round(t - m.ts);
       if (isNum(m.buf)) p.buf = Math.max(0, Math.min(999, Math.round(m.buf))); // their smoothing delay (see the scoreboard)
@@ -3821,6 +3824,24 @@ if (env.DEBUG_TICK) {
     if (lag > 15) console.log(`  [lag] event loop blocked ${lag.toFixed(0)} ms`);
     last = t;
   }, 10);
+}
+// Hitches, the browsers' and our own (the event loop blocked over 60 ms: a late snapshot for everyone), go to
+// data/hitches.jsonl, one line each, up to 20 MB.
+const HITCH_FILE = path.join(DATA_DIR, 'hitches.jsonl');
+function logHitch(o) {
+  let size = 0;
+  try { size = fs.statSync(HITCH_FILE).size; } catch { /* not there yet */ }
+  if (size > 20e6) return;
+  const line = JSON.stringify({ time: new Date().toISOString(), map: MAP.id, players: players.size, ...o });
+  fs.mkdir(DATA_DIR, { recursive: true }, () => line.length < 50000 && fs.appendFile(HITCH_FILE, line + '\n', () => {}));
+}
+{
+  let last = performance.now();
+  setInterval(() => {
+    const t = performance.now(), lag = t - last - 100;
+    if (lag > 60) logHitch({ who: 'SERVER', lag: Math.round(lag) });
+    last = t;
+  }, 100).unref();
 }
 setInterval(sendRoster, 2000);
 // When the same laptop runs the server and a game in the browser, the server should win: a late tick is late for

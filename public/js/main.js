@@ -32,6 +32,7 @@ import { Hud, TEAM_NAME, TEAM_COLOR } from './hud.js';
 import { MenuPanel } from './menus.js';
 import { SprayEditor, loadSpray, defaultSpray, sprayTexture, getSprayTexture } from './spray.js';
 import { Net } from './net.js';
+import * as hitch from './hitch.js'; // the hitch recorder
 import { catLoadMap, catSync, catUpdate, catSound, catWarmModel } from './cat.js'; // the mansion's cat
 import { createGadgets } from './gadgets.js';
 import { BloodTrails } from './blood.js'; // blood trails
@@ -2698,6 +2699,10 @@ const net = new Net({
   ...xp.handlers, // explosives: xpGrab, xpHot, xpTraps, xpDms
   ...cc.handlers, // closecombat: ccDisarmed, ccDoor, ccShove
 });
+net.timed = hitch.onMessage;
+// The hitch recorder: what was going on at a hitch, and its list to the server every 10 s (see public/js/hitch.js).
+const hitchCtx = () => ({ q: settings.quality, res: qlevel.scale, fps: Math.round(autoQ.fps), map: map.id, phase: game.phase, alive: me.alive, players: remotes.size });
+setInterval(() => { const list = hitch.take(); if (list) net.send({ t: 'hitch', list }); }, 10000);
 const bleed = new BloodTrails(scene, { me, remotes, net, hud, audio, coll: () => coll, map: () => map, downed: () => body.downed() }); // blood trails (public/js/blood.js)
 initShield({ me, net, hud, audio, hostages, game, switchSlot, coll: () => coll }); // shield: its messages and state
 initCarry({ me, remotes, hostages }); // carry
@@ -3564,6 +3569,7 @@ function applySnap() {
 function frame() {
   requestAnimationFrame(frame);
   const now = performance.now();
+  hitch.frameStart(now, hitchCtx);
   autoQ.frame((now - last) / 1000, now);
   updatePerf(now);
   updateNetWarn(now);
@@ -3573,17 +3579,21 @@ function frame() {
   last = now;
 
   applySnap();
+  hitch.mark('snapshot');
   updateLocal(dt, now);
+  hitch.mark('local');
   updateMortar(now);
   updateKillcam(dt);
   recordSelf();
   updateRemotes(dt);
+  hitch.mark('remotes');
   gadgets.update(dt, now);
   elevator.update(dt, now); // elevator
   circuits.update(dt, now); // power: the generator running, what E is aimed at
   body.frame(dt, now); // body: bodies on the floor, overlays
   updateCars(dt);
   updateHostageModels(dt);
+  hitch.mark('world sims');
   updateBomb(now);
   updateCamera(dt, now);
   body.camera(camera); // body: the view from the floor
@@ -3592,6 +3602,7 @@ function frame() {
   stealth.frame(dt, now, camera); // stealth: the fire, the sooty footprints, creaks, the trunk's view
   ug.update(dt, now, camera); // underground
   walls.update(dt, now, camera); // walls:
+  hitch.mark('camera, map features');
   xp.frame(); // explosives: booby traps' pins up close, dead man's switch lights and warnings
   cc.frame(vm, current()); // closecombat: the suppressor on the gun in our hands
   updateDaze(now);
@@ -3606,25 +3617,32 @@ function frame() {
   updateDroneHud(now);
   updateFires(dt, now);
   updateZombieGrowls(now);
+  hitch.mark('gadgets');
   bleed.update(dt, now, !!killcam); // blood trails
   gore.frame(now, !!killcam); // gore: the pools under the dead, the moans, the heartbeat
   fx.update(dt, camera);
+  hitch.mark('effects');
   gas.update(dt, now); // gas: the shimmer, the hiss, "You smell gas"
   world?.update(dt, camera.position);
+  hitch.mark('world');
   updateViewModel(dt, now);
   updateEyes(dt);
   if (vm && body.frozen()) vm.visible = false; // body: nothing in your hands while playing dead
   if (vm && stealth.inTrunk()) vm.visible = false; // stealth: nothing in your hands in a trunk
   updateHud(now);
+  hitch.mark('hud');
   sendState(now);
 
   renderer.clear();
   renderer.shadowMap.needsUpdate = ++frameNo % qlevel.shadowEvery === 0;
+  hitch.mark('send');
   if (!gadgets.skipRender()) renderer.render(scene, camera); // (a dead CCTV feed: nothing to draw)
+  hitch.mark('draw');
   if (vm && vm.visible && !me.emote && me.mortar?.phase !== 'aim') {
     renderer.clearDepth();
     renderer.render(vmScene, vmCamera);
   }
+  hitch.mark('draw gun');
   if (shotRequested) saveScreenshot();
 }
 flood.init({ scene, net, fx, me, game, applyLights: l => applyLights(l) }); // Floodgate
