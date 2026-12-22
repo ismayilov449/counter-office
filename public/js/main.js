@@ -3550,14 +3550,18 @@ function applySnap() {
   pendingSnap = null;
   disguise.onSnapshot(m.dg); // Disguise: our team's disguised players (markers, badge), used uniforms, stripped bodies
   onSpotted(m.sp);
+  hitch.mark('snap: disguise, spotted');
   syncDrops(m.dr);
+  hitch.mark('snap: drops');
   syncBomb(m.b);
   onCarSnapshot(m.cars, m.time);
   onDroneSnapshot(m.dn, m.time);
+  hitch.mark('snap: bomb, cars, drone');
   bleed.onSnapshot(m.bl); // blood trails
   syncHostages(m.hs, m.time);
   catSync(m.cat, m.time); // the mansion's cat
   shieldSnap(m.sh); // shield: who holds which hostage
+  hitch.mark('snap: blood, hostages, cat');
   gas.snapshot(m.gs); // gas: the pipes and the gas in each room (none: clean air)
   flood.onSnapshot(m.fl); // Floodgate: the water level and the valve
   stealth.onSnapshot(m.st); // stealth: the fireplace's fire, who is sooty, who hides in a trunk
@@ -3638,6 +3642,7 @@ function frame() {
   hitch.mark('send');
   if (!gadgets.skipRender()) renderer.render(scene, camera); // (a dead CCTV feed: nothing to draw)
   hitch.mark('draw');
+  hitch.scene(renderer.info);
   if (vm && vm.visible && !me.emote && me.mortar?.phase !== 'aim') {
     renderer.clearDepth();
     renderer.render(vmScene, vmCamera);
